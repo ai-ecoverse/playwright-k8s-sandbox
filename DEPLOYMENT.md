@@ -6,6 +6,7 @@ This repository includes production-ready deployment configurations for the Play
 
 - **Pinned backend releases and current kind results**: [October 2026 update](docs/blog/sandbox-updates-2026-10.md)
 - **Substrate v0.5 migration**: [API resources, authentication, routing and egress](deploy/examples/substrate/README.md)
+- **OpenSandbox option**: [BatchSandbox controller, browser image, RBAC and networking](deploy/examples/opensandbox/README.md)
 - **Deployment Documentation**: [deploy/README.md](deploy/README.md)
 - **Docker Image**: `ghcr.io/carlossg/playwright-k8s-sandbox`
 - **CI/CD Workflow**: [.github/workflows/docker-build.yml](.github/workflows/docker-build.yml)

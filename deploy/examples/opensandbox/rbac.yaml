@@ -1,0 +1,24 @@
+# Apply after deploy/rbac.yaml, with the same NAMESPACE substitution.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: playwright-proxy-opensandbox
+  namespace: NAMESPACE
+rules:
+  - apiGroups: ["sandbox.opensandbox.io"]
+    resources: ["batchsandboxes"]
+    verbs: ["get", "list", "create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: playwright-proxy-opensandbox
+  namespace: NAMESPACE
+subjects:
+  - kind: ServiceAccount
+    name: playwright-proxy
+    namespace: NAMESPACE
+roleRef:
+  kind: Role
+  name: playwright-proxy-opensandbox
+  apiGroup: rbac.authorization.k8s.io

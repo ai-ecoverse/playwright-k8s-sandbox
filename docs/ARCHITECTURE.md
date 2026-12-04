@@ -1,6 +1,6 @@
 # Architecture
 
-For a standalone visual comparison of the four upgraded implementations, open
+For a standalone visual comparison of the sandbox implementations, open
 [the architecture comparison](comparison.html) in a browser.
 
 **Release update (October 2026):** see the
@@ -12,12 +12,13 @@ and must not be used as deployment instructions.
 
 A per-namespace HTTP/WebSocket proxy that fronts Playwright (MCP over HTTP +
 the native Playwright WebSocket server) and routes each calling agent pod to a
-dedicated Playwright sandbox. Five backends are pluggable behind a single
+dedicated Playwright sandbox. Six backends are pluggable behind a single
 interface; agent-sandbox and OpenShell share the same SandboxClaim machinery,
 substrate uses ate.dev's Actor lifecycle and atenet-router as the data plane,
 KarsSandbox uses Azure's KARS controller for isolated namespace-scoped sandboxes,
-and isola runs each sandbox as a gVisor-isolated `Sandbox` CR in a single shared
-namespace.
+isola runs each sandbox as a gVisor-isolated `Sandbox` CR in a single shared
+namespace, and [OpenSandbox](https://aaif.io/projects/opensandbox) uses a
+single-replica `BatchSandbox` CR in the proxy namespace.
 
 - [Components](#components)
 - [Identity model](#identity-model)
@@ -28,6 +29,7 @@ namespace.
   - [OpenShell](#openshell)
   - [substrate](#substrate)
   - [KarsSandbox](#karssandbox)
+  - [OpenSandbox](#opensandbox)
 - [Bench harness and results](#bench-harness-and-results)
 
 ## Components
@@ -50,7 +52,7 @@ namespace.
 |-----------------------------|---------------------------------------|----------------|
 | `internal/identify`   | client-go shared informer on labelled pods + API list fallback | `podIP → playwright-id` lookup with cache-miss fallback to a `fieldSelector=status.podIP=X` API list. Bounded polling (100ms × 100) covers the pod-IP-not-yet-populated race. |
 | `internal/session`    | Map keyed by playwright-id            | `Ensure` is singleflight per id; `Get` returns the cached endpoint or waits on the in-flight Ensure. Reaper sweeps idle sessions when both `lastActive` and `activeConns` say it's safe. |
-| `internal/backend`    | `Backend` interface (Ensure/Delete/List) | Five implementations: `SandboxClaim` (agent-sandbox + openshell), `Substrate` (ate.dev), `KarsSandbox` (Azure KARS), `IsolaBackend` (isola/gVisor). |
+| `internal/backend`    | `Backend` interface (Ensure/Delete/List) | Five adapters for six implementations: `SandboxClaim` (agent-sandbox + openshell), `Substrate` (ate.dev), `KarsSandbox` (Azure KARS), `IsolaBackend` (isola/gVisor), `OpenSandbox` (BatchSandbox). |
 | `cmd/playwright-proxy`| `main.go`                             | Wires it together. `/readyz` blocks until `identify.Index.Ready()` (i.e. the informer cache has synced) so kube probes don't admit traffic before pod identity is resolvable. |
 
 ## Identity model
@@ -111,7 +113,7 @@ keeps the sandbox alive.
 
 ## Backends
 
-All five implement the same interface:
+All six implementations use the same interface:
 
 ```go
 type Backend interface {
@@ -130,8 +132,9 @@ Quick comparison:
 | openshell     | `SandboxClaim` → warm pod (openshell image) | **No** — same as agent-sandbox | ~0.6s |
 | substrate     | API `Actor` → gVisor sandbox on a worker pod | Explicit suspend/resume supports memory snapshots; `Delete`/idle reap deletes the Actor, not hibernates it | See current release measurements; no force-boot override |
 | karssandbox   | `KarsSandbox` CR → namespaced pod | **No** — CR deleted ⇒ namespace + pod destroyed; next call gets a fresh isolated sandbox | Variable (depends on KARS controller + image pull; typically similar to agent-sandbox) |
+| opensandbox   | Single-replica `BatchSandbox` CR → on-demand pod | **No** — CR deleted ⇒ pod destroyed; no snapshots or pause/resume in this adapter | Not benchmarked; pod scheduling + image pull + browser startup |
 
-Across all five, "sticky while alive" still holds: as long as the proxy's
+Across all six, "sticky while alive" still holds: as long as the proxy's
 session is not reaped (idle timer + no live connections), repeat calls from
 the same id always hit the same sandbox. The difference is whether state
 *survives* a reap/restart.
@@ -607,6 +610,57 @@ proxy configuration, RBAC patches, and InferencePolicy examples.
 # Cleanup
 ./test/harness.sh down-kars
 ```
+
+### OpenSandbox
+
+[OpenSandbox](https://aaif.io/projects/opensandbox) is integrated directly with
+its Kubernetes controller through
+`sandbox.opensandbox.io/v1alpha1` **BatchSandbox**, using `BACKEND=opensandbox`.
+Each identity gets a namespaced CR with `spec.replicas=1` and an on-demand
+Playwright pod template. The lifecycle REST server, SDK, ingress gateway,
+task executor, and Fast Sandbox runtime are not part of this path.
+
+```mermaid
+sequenceDiagram
+    participant A as Labelled agent pod
+    participant P as playwright-proxy
+    participant K as kube-apiserver
+    participant C as OpenSandbox controller
+    participant B as Browser pod
+    A->>P: HTTP / native Playwright WebSocket
+    P->>P: Resolve source IP to playwright-id
+    P->>K: Get or create single-replica BatchSandbox
+    C->>K: Reconcile spec.template into browser pod
+    B-->>C: PodReady (browser TCP probe)
+    C->>K: status.phase=Succeed, ready=1, Ready=True
+    C->>K: endpoints annotation = JSON array of pod IPs
+    P->>K: Poll current-generation status and endpoints
+    K-->>P: Single ready pod IP
+    P->>B: Direct WS :9222 / MCP HTTP :9223
+    Note over P,B: No gateway or actor-routing header
+```
+
+The backend waits for both readiness and the
+`sandbox.opensandbox.io/endpoints` annotation: they are separate controller
+updates. It rejects malformed or multiple endpoints, reports terminal phases
+as errors, and does not adopt/delete CRs without matching management and
+identity labels. Names that do not fit a DNS label are hashed; the original
+identity remains in the configured label for startup reconciliation.
+
+`OPENSANDBOX_IMAGE` must contain the shared `/server.js` entrypoint.
+`SANDBOX_MCP_PORT` starts the optional second listener; omit it for WS-only
+mode. `OPENSANDBOX_RUNTIME_CLASS` optionally selects an already-installed
+runtime such as gVisor. Without it, the cluster's default runtime applies:
+**OpenSandbox's resource model alone does not provide a gVisor/VM boundary.**
+The generated browser pod does not mount ServiceAccount credentials.
+
+Idle reaping deletes the BatchSandbox and its owned pod. No warm Pools,
+tasks, snapshots, or pause/resume are used; repeat calls reuse browser state
+only while that sandbox stays alive. See the
+[deployment guide](../deploy/examples/opensandbox/README.md) for the checked
+upstream release, installation, namespace RBAC, browser image, and two-port
+NetworkPolicies. OpenSandbox is not yet a kind/bench harness target, and no
+historical timing below should be interpreted as its performance.
 
 ## Bench harness and results
 

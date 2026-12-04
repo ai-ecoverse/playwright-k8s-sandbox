@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="A visual comparison of the agent-sandbox, isola, KARS, and substrate browser integrations: control planes, runtime boundaries, traffic, and lifecycle.">
-  <title>Four sandbox models | Playwright on Kubernetes</title>
+  <meta name="description" content="A visual comparison of the agent-sandbox, isola, KARS, substrate, and OpenSandbox browser integrations: control planes, runtime boundaries, traffic, and lifecycle.">
+  <title>Five sandbox models | Playwright on Kubernetes</title>
   <style>
     :root {
       --paper: #f5f3ed;
@@ -75,7 +75,7 @@
     .focus-controls button:hover { background: var(--blue-wash); }
     .focus-controls button[aria-pressed="true"] { background: var(--ink); color: var(--surface); text-decoration: underline; text-underline-offset: 4px; }
     .focus-note { margin-bottom: 28px; min-height: 1.6em; color: var(--muted); font-size: .82rem; }
-    .lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+    .lanes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
     .lane { min-width: 0; padding: 27px 22px 26px; }
     .lane + .lane { border-left: 1px solid var(--line); }
     .lane header { min-height: 106px; }
@@ -114,11 +114,11 @@
     .comparison { margin-top: 72px; }
     .comparison h2 { margin-bottom: 18px; }
     .table-wrap { overflow-x: auto; scrollbar-color: var(--blue) var(--paper); }
-    table { width: 100%; min-width: 870px; border-collapse: collapse; font-size: .83rem; }
+    table { width: 100%; min-width: 1050px; border-collapse: collapse; font-size: .83rem; }
     caption { text-align: left; color: var(--muted); font-size: .85rem; margin-bottom: 20px; }
-    th, td { text-align: left; vertical-align: top; padding: 17px 18px; border-bottom: 1px solid var(--line); width: 21%; }
+    th, td { text-align: left; vertical-align: top; padding: 17px 18px; border-bottom: 1px solid var(--line); width: 17%; }
     thead th { background: var(--ink); color: var(--surface); font-weight: 550; border: 0; }
-    th:first-child { width: 16%; }
+    th:first-child { width: 15%; }
     tbody th { font-weight: 550; background: #eceee8; }
     tbody tr:last-child > * { border-bottom: 1px solid var(--ink); }
     .lifecycle { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; margin-top: 72px; padding-bottom: 58px; border-bottom: 1px solid var(--ink); }
@@ -144,7 +144,7 @@
     @media (max-width: 1200px) {
       .intro { gap: 35px; }
       .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .lane:nth-child(3) { border-left: 0; }
+      .lane:nth-child(odd) { border-left: 0; }
       .lane:nth-child(n+3) { border-top: 1px solid var(--line); }
       .lane header { min-height: 105px; }
       .lifecycle { gap: 32px; }
@@ -184,9 +184,9 @@
       .intro { padding-block: 12px 24px; }
       h1 { font-size: 40px; }
       h2 { font-size: 25px; }
-      .lanes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lanes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
       .lane { padding-inline: 10px; break-inside: avoid; }
-      .lane:nth-child(3) { border-left: 1px solid var(--line); }
+      .lane:nth-child(n+2) { border-left: 1px solid var(--line); }
       .lane:nth-child(n+3) { border-top: 0; }
       .table-wrap { overflow: visible; }
       table { min-width: 0; }
@@ -214,13 +214,14 @@
   </header>
   <main id="main" class="wrap">
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">One proxy.<br><span>Four sandbox models.</span></h1>
+      <h1 id="title">One proxy.<br><span>Five sandbox models.</span></h1>
       <div>
         <p>The browser endpoint stays the same. What changes is who provisions
           the sandbox, where its isolation boundary sits, and what happens
           when the session ends.</p>
-        <p class="edition">Architecture of this repository's four upgraded integrations.
-          Release pins checked October 16, 2026.</p>
+        <p class="edition">Four upgraded integrations (October 16, 2026), plus
+          the OpenSandbox direct-CRD option (release-1.3.0 API checked December 1, 2026).
+          OpenSandbox has no recorded cluster measurements yet.</p>
       </div>
     </section>
 
@@ -251,7 +252,7 @@
 
     <section id="paths" class="plate" aria-labelledby="paths-title" data-focus="all">
       <div class="section-head">
-        <h2 id="paths-title">Four paths to a browser.</h2>
+        <h2 id="paths-title">Five paths to a browser.</h2>
         <p>Read each lane from resource creation to runtime.
           The solid blue route is the actual browser data plane.</p>
       </div>
@@ -371,10 +372,37 @@
           <p class="lane-footer"><strong>Allocation model</strong>Create or resume a scoped Actor.
             Explicit suspension can preserve memory state.</p>
         </article>
+        <article class="lane" aria-labelledby="opensandbox-title">
+          <header>
+            <h3 id="opensandbox-title">OpenSandbox</h3>
+            <p class="version">release-1.3.0 API</p>
+            <p>Create one browser Pod per identity.</p>
+          </header>
+          <p class="path-label">Control path</p>
+          <div class="node"><strong>BatchSandbox</strong><small>Single-replica CR in <code>sandbox.opensandbox.io</code></small></div>
+          <div class="connector" aria-hidden="true"></div>
+          <div class="node"><strong>OpenSandbox controller</strong><small>Reconcile a browser Pod from <code>spec.template</code></small></div>
+          <div class="connector" aria-hidden="true"></div>
+          <div class="boundary">
+            <span class="scope">Proxy and sandbox share a namespace</span>
+            <div class="runtime"><strong>Playwright + Chromium</strong><small>On-demand Pod; optional installed RuntimeClass.</small></div>
+            <span class="runtime-tag">Cluster default runtime unless explicitly configured</span>
+          </div>
+          <div class="data-path">
+            <p class="path-label">Browser traffic</p>
+            <strong>Proxy &rarr; controller-reported Pod IP</strong>
+            <code>WebSocket :9222 / MCP HTTP :9223</code>
+            <small>No lifecycle REST server or gateway</small>
+          </div>
+          <p class="lane-footer"><strong>Allocation model</strong>Wait for current-generation readiness and the endpoints annotation.
+            Idle deletion destroys the Pod; no pools or snapshots in this adapter.</p>
+        </article>
       </div>
       <p class="caption">These are the paths implemented by this repository,
         not every topology offered upstream. OpenShell is also supported by
-        the proxy but shares the SandboxClaim adapter and is outside this four-backend upgrade.</p>
+        the proxy but shares the SandboxClaim adapter.
+        <a href="https://aaif.io/projects/opensandbox">OpenSandbox project</a> &middot;
+        <a href="../deploy/examples/opensandbox/README.md">OpenSandbox deployment guide</a>.</p>
     </section>
 
     <section id="boundaries" class="comparison" aria-labelledby="boundaries-title">
@@ -383,14 +411,14 @@
         <table>
           <caption>The resource model is not the isolation model. A namespace scopes
             Kubernetes objects; gVisor changes the workload's runtime boundary.</caption>
-          <thead><tr><th scope="col">Dimension</th><th scope="col">agent-sandbox</th><th scope="col">isola</th><th scope="col">KARS</th><th scope="col">substrate</th></tr></thead>
+          <thead><tr><th scope="col">Dimension</th><th scope="col">agent-sandbox</th><th scope="col">isola</th><th scope="col">KARS</th><th scope="col">substrate</th><th scope="col">OpenSandbox</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Session resource</th><td>SandboxClaim CR</td><td>Sandbox CR</td><td>KarsSandbox CR</td><td>Actor API resource</td></tr>
-            <tr><th scope="row">Runtime placement</th><td>Pod allocated from a warm pool</td><td>On-demand gVisor Pod</td><td>BYO Pod in a dedicated namespace</td><td>gVisor sandbox inside an ateom worker</td></tr>
-            <tr><th scope="row">Namespace model</th><td>Namespace-scoped claims and pool</td><td>Shared sandbox namespace</td><td>Namespace per sandbox</td><td>Atespace is an API scope; workers are Kubernetes Pods</td></tr>
-            <tr><th scope="row">Traffic selection</th><td>Bound Pod endpoint</td><td>Sandbox Pod endpoint</td><td>Ready Pod endpoint + proxy-only ingress</td><td>Router + trusted actor header</td></tr>
-            <tr><th scope="row">Egress model</th><td>Configured Pod networking and policies</td><td>Operator policies + fixture-specific NetworkPolicy</td><td>Governance policies + guarded egress</td><td>Actor EgressPolicy enforced by substrate</td></tr>
-            <tr><th scope="row">After adapter Delete</th><td>Fresh claim / fresh Pod</td><td>Fresh Sandbox / fresh Pod</td><td>Fresh resource / namespace</td><td>Fresh Actor; Delete is not Suspend</td></tr>
+            <tr><th scope="row">Session resource</th><td>SandboxClaim CR</td><td>Sandbox CR</td><td>KarsSandbox CR</td><td>Actor API resource</td><td>BatchSandbox CR, replicas=1</td></tr>
+            <tr><th scope="row">Runtime placement</th><td>Pod allocated from a warm pool</td><td>On-demand gVisor Pod</td><td>BYO Pod in a dedicated namespace</td><td>gVisor sandbox inside an ateom worker</td><td>On-demand Pod; optional RuntimeClass</td></tr>
+            <tr><th scope="row">Namespace model</th><td>Namespace-scoped claims and pool</td><td>Shared sandbox namespace</td><td>Namespace per sandbox</td><td>Atespace is an API scope; workers are Kubernetes Pods</td><td>Same namespace as proxy</td></tr>
+            <tr><th scope="row">Traffic selection</th><td>Bound Pod endpoint</td><td>Sandbox Pod endpoint</td><td>Ready Pod endpoint + proxy-only ingress</td><td>Router + trusted actor header</td><td>Ready status + endpoints annotation</td></tr>
+            <tr><th scope="row">Egress model</th><td>Configured Pod networking and policies</td><td>Operator policies + fixture-specific NetworkPolicy</td><td>Governance policies + guarded egress</td><td>Actor EgressPolicy enforced by substrate</td><td>Operator-managed namespace/CNI policies; no egress restrictions generated</td></tr>
+            <tr><th scope="row">After adapter Delete</th><td>Fresh claim / fresh Pod</td><td>Fresh Sandbox / fresh Pod</td><td>Fresh resource / namespace</td><td>Fresh Actor; Delete is not Suspend</td><td>Fresh BatchSandbox / fresh Pod</td></tr>
           </tbody>
         </table>
       </div>
@@ -399,10 +427,10 @@
     <section id="lifecycle" class="lifecycle" aria-labelledby="lifecycle-title">
       <div>
         <h2 id="lifecycle-title">A restart is not a restore.</h2>
-        <p><strong>Reuse is common to all four.</strong> While a session is alive,
+        <p><strong>Reuse is common to all five.</strong> While a session is alive,
           the same <code>playwright-id</code> maps to the cached endpoint.
           An active WebSocket keeps that session from being reaped.</p>
-        <p><strong>Idle reaping deletes, in all four adapters.</strong>
+        <p><strong>Idle reaping deletes, in all five adapters.</strong>
           The next request provisions a new sandbox. It does not
           automatically restore the previous browser session.</p>
         <p><strong>Substrate adds a separate suspend/resume path.</strong>
@@ -439,7 +467,7 @@
         <summary>Where does Google AX fit?</summary>
         <div class="detail-body">
           <p>AX adds task, workspace, and model orchestration above substrate.
-            It is not a fifth independent isolation runtime.</p>
+            It is not another independent isolation runtime.</p>
           <div class="ax-path">AX Tasks / workspaces + Redis &rarr; substrate Actors &rarr; runtime workers</div>
         </div>
       </details>
