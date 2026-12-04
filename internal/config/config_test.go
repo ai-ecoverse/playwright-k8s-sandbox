@@ -1,6 +1,39 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func TestOpenSandboxConfig(t *testing.T) {
+	t.Setenv("POD_NAMESPACE", "agents")
+	t.Setenv("BACKEND", "opensandbox")
+	t.Setenv("OPENSANDBOX_IMAGE", "")
+	if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), "OPENSANDBOX_IMAGE") {
+		t.Fatalf("missing image accepted: %v", err)
+	}
+	t.Setenv("OPENSANDBOX_IMAGE", "browser:test")
+	t.Setenv("OPENSANDBOX_RUNTIME_CLASS", "gvisor")
+	t.Setenv("SANDBOX_PORT", "9222")
+	t.Setenv("SANDBOX_MCP_PORT", "9223")
+	cfg, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.OpenSandboxImage != "browser:test" || cfg.OpenSandboxRuntimeClass != "gvisor" || cfg.SandboxPort != 9222 || cfg.SandboxMCPPort != 9223 {
+		t.Fatalf("unexpected config: %+v", cfg)
+	}
+	t.Setenv("SANDBOX_MCP_PORT", "9222")
+	if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), "must differ") {
+		t.Fatalf("conflicting listeners accepted: %v", err)
+	}
+	t.Setenv("OPENSANDBOX_RUNTIME_CLASS", "")
+	t.Setenv("SANDBOX_MCP_PORT", "")
+	cfg, err = FromEnv()
+	if err != nil || cfg.OpenSandboxRuntimeClass != "" || cfg.SandboxMCPPort != 0 {
+		t.Fatalf("WS-only default config=%+v error=%v", cfg, err)
+	}
+}
 
 func TestSubstrateHTTPHosts(t *testing.T) {
 	t.Setenv("POD_NAMESPACE", "test")

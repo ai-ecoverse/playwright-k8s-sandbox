@@ -31,6 +31,7 @@ reuse the same sandbox.
 | `isola` | `sandbox.isola.run/v1alpha1` Sandbox | gVisor pod IP in the shared sandbox namespace |
 | `karssandbox` | `kars.azure.com/v1alpha1` KarsSandbox | Ready BYO pod IP in its dedicated namespace |
 | `substrate` | Atespace-scoped Actor through the Control gRPC API | atenet-router with trusted `ate-target-actor: atespace/name` |
+| `opensandbox` | `sandbox.opensandbox.io/v1alpha1` BatchSandbox with one replica | Controller-reported pod IP in the proxy namespace; no lifecycle server or gateway |
 
 Substrate's namespace-like API scope is called an **atespace**. Its Actors and
 ActorTemplates are not Kubernetes CRDs. Caller-supplied actor routing headers
@@ -41,13 +42,15 @@ are stripped or overwritten; they never select another actor.
 | Variable | Default | Meaning |
 |---|---|---|
 | `POD_NAMESPACE` | required | Proxy/client namespace, normally from the downward API |
-| `BACKEND` | `sandboxclaim` | One of the four adapter names above |
+| `BACKEND` | `sandboxclaim` | One of the five adapter names above (SandboxClaim serves two implementations) |
 | `LISTEN_ADDR` / `METRICS_ADDR` | `:9000` / `:9090` | Data plane / management |
 | `PLAYWRIGHT_LABEL_KEY` | `playwright-id` | Caller identity label |
 | `WARMPOOL_NAME` | required for SandboxClaim | SandboxWarmPool name |
 | `SANDBOX_TEMPLATE_NAME` | `$WARMPOOL_NAME` | SandboxTemplate name |
 | `SANDBOX_PORT` | `9222` | Browser port for pod-based adapters |
-| `SANDBOX_MCP_PORT` | same as browser port | Optional separate HTTP/MCP port for SandboxClaim |
+| `SANDBOX_MCP_PORT` | same as browser port | Optional separate HTTP/MCP port for SandboxClaim and OpenSandbox |
+| `OPENSANDBOX_IMAGE` | required for OpenSandbox | Browser image with the shared `/server.js` entrypoint |
+| `OPENSANDBOX_RUNTIME_CLASS` | cluster default | Optional installed RuntimeClass for OpenSandbox pods |
 | `ISOLA_NAMESPACE` | `isola-sandboxes` | Shared isola sandbox namespace |
 | `ISOLA_SANDBOX_IMAGE` | required for isola | Browser image |
 | `ISOLA_ALLOWED_EGRESS_CIDRS` | unset | Upstream pass-through; v0.7 ignores it with internet egress enabled; not a private-network exception |
@@ -91,6 +94,13 @@ egress guard or default policy. Private browser destinations remain blocked.
 For substrate's new schemas, projected-token audience, API network access,
 snapshot configuration, and explicit egress, use the
 [v0.5 deployment guide](deploy/examples/substrate/README.md).
+
+For [OpenSandbox](https://aaif.io/projects/opensandbox), use the
+[direct-CRD deployment guide](deploy/examples/opensandbox/README.md), including
+controller installation, the browser image, namespace RBAC, and both browser
+port policies. Runtime isolation must be configured explicitly. This adapter
+uses on-demand pods, not pools or snapshots, and is not included in the
+historical kind measurements below.
 
 ## Local kind tests
 

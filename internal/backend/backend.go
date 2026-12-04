@@ -1,4 +1,5 @@
-// Package backend abstracts sandbox provisioning across agent-sandbox / openshell / substrate.
+// Package backend abstracts sandbox provisioning across agent-sandbox, openshell,
+// substrate, KARS, isola, and OpenSandbox.
 //
 // One sandbox per playwright-id; Ensure is idempotent. Endpoint resolves to a host:port
 // the proxy can dial.
@@ -6,7 +7,8 @@ package backend
 
 import (
 	"context"
-	"fmt"
+	"net"
+	"strconv"
 )
 
 type Endpoint struct {
@@ -24,7 +26,7 @@ type Endpoint struct {
 }
 
 // Addr is the dial address for native Playwright WebSocket traffic.
-func (e Endpoint) Addr() string { return fmt.Sprintf("%s:%d", e.Host, e.Port) }
+func (e Endpoint) Addr() string { return net.JoinHostPort(e.Host, strconv.Itoa(e.Port)) }
 
 // MCPAddr is the dial address for MCP-over-HTTP traffic, falling back to the
 // WebSocket port when no separate MCP port is configured.
@@ -33,7 +35,7 @@ func (e Endpoint) MCPAddr() string {
 	if port == 0 {
 		port = e.Port
 	}
-	return fmt.Sprintf("%s:%d", e.Host, port)
+	return net.JoinHostPort(e.Host, strconv.Itoa(port))
 }
 
 type Backend interface {

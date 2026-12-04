@@ -59,7 +59,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.namespace
             - name: BACKEND
-              value: "sandboxclaim"     # or "substrate"
+              value: "sandboxclaim"     # or substrate, karssandbox, isola, opensandbox
             - name: WARMPOOL_NAME
               value: "playwright"        # agent-sandbox SandboxWarmPool name
             # - name: SANDBOX_TEMPLATE_NAME
@@ -83,6 +83,11 @@ spec:
             #   value: "atenet-router.ate-system.svc.cluster.local:80"
             # - name: SUBSTRATE_ACTOR_TEMPLATE
             #   value: "ate-playwright/server"
+            # OpenSandbox-only (see examples/opensandbox/README.md for RBAC/policies):
+            # - name: OPENSANDBOX_IMAGE
+            #   value: "registry.example.com/playwright-browser:opensandbox"
+            # - name: OPENSANDBOX_RUNTIME_CLASS
+            #   value: "gvisor"          # optional; runtime must already be installed
           readinessProbe:
             httpGet:
               path: /readyz

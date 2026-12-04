@@ -1,0 +1,43 @@
+# Additive to deploy/networkpolicy.yaml: permits both browser ports on managed
+# sandbox pods. Browser egress is left to the namespace's existing policies.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: playwright-proxy-opensandbox-egress
+  namespace: NAMESPACE
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: playwright-proxy
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              playwright-proxy/managed: "true"
+      ports:
+        - protocol: TCP
+          port: 9222
+        - protocol: TCP
+          port: 9223
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: playwright-opensandbox-ingress
+  namespace: NAMESPACE
+spec:
+  podSelector:
+    matchLabels:
+      playwright-proxy/managed: "true"
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: playwright-proxy
+      ports:
+        - protocol: TCP
+          port: 9222
+        - protocol: TCP
+          port: 9223

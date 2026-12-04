@@ -7,6 +7,9 @@ Release pins and current kind results are in the
 uses API-managed templates, projected bearer tokens and explicit actor egress;
 follow its [deployment guide](examples/substrate/README.md) rather than applying
 an ActorTemplate with kubectl. KARS needs its additional RBAC and policies.
+For [OpenSandbox](https://aaif.io/projects/opensandbox), follow the
+[BatchSandbox deployment guide](examples/opensandbox/README.md), including its
+controller, browser image, additional RBAC and dual-port NetworkPolicies.
 
 ## Prerequisites
 
@@ -56,10 +59,13 @@ The proxy is configured via environment variables in `proxy.yaml`:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `BACKEND` | `sandboxclaim` | Backend type: `sandboxclaim` or `substrate` |
+| `BACKEND` | `sandboxclaim` | Backend type: `sandboxclaim`, `substrate`, `karssandbox`, `isola`, or `opensandbox` |
 | `WARMPOOL_NAME` | `playwright` | SandboxWarmPool name (agent-sandbox) |
 | `SANDBOX_TEMPLATE_NAME` | (from WARMPOOL_NAME) | Override sandbox template |
 | `SANDBOX_PORT` | `9222` | Port exposed by sandbox containers |
+| `SANDBOX_MCP_PORT` | same as SANDBOX_PORT | Optional separate HTTP/MCP port for SandboxClaim and OpenSandbox |
+| `OPENSANDBOX_IMAGE` | required for opensandbox | Browser image with `/server.js` |
+| `OPENSANDBOX_RUNTIME_CLASS` | cluster default | Optional installed RuntimeClass for OpenSandbox pods |
 | `IDLE_TTL` | `10m` | How long to keep idle sandboxes alive |
 | `IDLE_CHECK_INTERVAL` | `30s` | How often to check for idle sandboxes |
 | `ENSURE_TIMEOUT` | `30s` | Timeout for sandbox creation |

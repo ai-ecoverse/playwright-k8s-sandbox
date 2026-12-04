@@ -23,7 +23,8 @@ type Config struct {
 	// LabelKey is the pod label that holds the playwright-id. Defaults to "playwright-id".
 	LabelKey string
 
-	// Backend selects the sandbox provisioner: "sandboxclaim" (agent-sandbox / openshell) or "substrate".
+	// Backend selects sandboxclaim (agent-sandbox / openshell), substrate,
+	// karssandbox, isola, or opensandbox.
 	Backend string
 
 	// WarmPoolName is the SandboxWarmPool to claim from. Required for sandboxclaim backend.
@@ -43,8 +44,15 @@ type Config struct {
 	// dual-protocol sandbox listens on two ports and the proxy dials this one for
 	// plain HTTP requests. When 0 (SANDBOX_MCP_PORT unset), the proxy falls back to
 	// SandboxPort, preserving single-port behaviour. Only applied by the
-	// sandboxclaim backend today.
+	// sandboxclaim and opensandbox backends.
 	SandboxMCPPort int
+
+	// OpenSandboxImage must contain the shared /server.js browser entrypoint.
+	OpenSandboxImage string
+
+	// OpenSandboxRuntimeClass optionally selects an installed RuntimeClass.
+	// Empty uses the cluster default; OpenSandbox does not imply gVisor isolation.
+	OpenSandboxRuntimeClass string
 
 	// SubstrateAPIEndpoint is the host:port of ate-api-server's gRPC service
 	// (substrate backend only). Typically "api.ate-system.svc.cluster.local:443".
@@ -102,21 +110,23 @@ type Config struct {
 
 func FromEnv() (*Config, error) {
 	c := &Config{
-		ListenAddr:             envOr("LISTEN_ADDR", ":9000"),
-		MetricsAddr:            envOr("METRICS_ADDR", ":9090"),
-		Namespace:              os.Getenv("POD_NAMESPACE"),
-		LabelKey:               envOr("PLAYWRIGHT_LABEL_KEY", "playwright-id"),
-		Backend:                envOr("BACKEND", "sandboxclaim"),
-		WarmPoolName:           os.Getenv("WARMPOOL_NAME"),
-		TemplateName:           os.Getenv("SANDBOX_TEMPLATE_NAME"),
-		SubstrateAPIEndpoint:   envOr("SUBSTRATE_API_ENDPOINT", "api.ate-system.svc.cluster.local:443"),
-		SubstrateRouterAddr:    envOr("SUBSTRATE_ROUTER_ADDR", "atenet-router.ate-system.svc.cluster.local:80"),
-		SubstrateActorTemplate: os.Getenv("SUBSTRATE_ACTOR_TEMPLATE"),
-		SubstrateForceBoot:     envOr("SUBSTRATE_FORCE_BOOT", "") == "true",
-		KarsInferenceRef:       os.Getenv("KARS_INFERENCE_REF"),
-		KarsSandboxImage:       os.Getenv("KARS_SANDBOX_IMAGE"),
-		IsolaNamespace:         envOr("ISOLA_NAMESPACE", "isola-sandboxes"),
-		IsolaSandboxImage:      os.Getenv("ISOLA_SANDBOX_IMAGE"),
+		ListenAddr:              envOr("LISTEN_ADDR", ":9000"),
+		MetricsAddr:             envOr("METRICS_ADDR", ":9090"),
+		Namespace:               os.Getenv("POD_NAMESPACE"),
+		LabelKey:                envOr("PLAYWRIGHT_LABEL_KEY", "playwright-id"),
+		Backend:                 envOr("BACKEND", "sandboxclaim"),
+		WarmPoolName:            os.Getenv("WARMPOOL_NAME"),
+		TemplateName:            os.Getenv("SANDBOX_TEMPLATE_NAME"),
+		SubstrateAPIEndpoint:    envOr("SUBSTRATE_API_ENDPOINT", "api.ate-system.svc.cluster.local:443"),
+		SubstrateRouterAddr:     envOr("SUBSTRATE_ROUTER_ADDR", "atenet-router.ate-system.svc.cluster.local:80"),
+		SubstrateActorTemplate:  os.Getenv("SUBSTRATE_ACTOR_TEMPLATE"),
+		SubstrateForceBoot:      envOr("SUBSTRATE_FORCE_BOOT", "") == "true",
+		KarsInferenceRef:        os.Getenv("KARS_INFERENCE_REF"),
+		KarsSandboxImage:        os.Getenv("KARS_SANDBOX_IMAGE"),
+		IsolaNamespace:          envOr("ISOLA_NAMESPACE", "isola-sandboxes"),
+		IsolaSandboxImage:       os.Getenv("ISOLA_SANDBOX_IMAGE"),
+		OpenSandboxImage:        os.Getenv("OPENSANDBOX_IMAGE"),
+		OpenSandboxRuntimeClass: os.Getenv("OPENSANDBOX_RUNTIME_CLASS"),
 	}
 
 	if v := os.Getenv("SUBSTRATE_ALLOWED_HTTP_HOSTS"); v != "" {
@@ -193,8 +203,15 @@ func FromEnv() (*Config, error) {
 		if c.IsolaSandboxImage == "" {
 			return nil, fmt.Errorf("ISOLA_SANDBOX_IMAGE is required for isola backend")
 		}
+	case "opensandbox":
+		if c.OpenSandboxImage == "" {
+			return nil, fmt.Errorf("OPENSANDBOX_IMAGE is required for opensandbox backend")
+		}
+		if c.SandboxMCPPort != 0 && c.SandboxMCPPort == c.SandboxPort {
+			return nil, fmt.Errorf("SANDBOX_MCP_PORT must differ from SANDBOX_PORT for opensandbox backend")
+		}
 	default:
-		return nil, fmt.Errorf("unknown BACKEND %q (want sandboxclaim, substrate, karssandbox, or isola)", c.Backend)
+		return nil, fmt.Errorf("unknown BACKEND %q (want sandboxclaim, substrate, karssandbox, isola, or opensandbox)", c.Backend)
 	}
 	return c, nil
 }
