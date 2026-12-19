@@ -2,7 +2,7 @@
 # Pure Node + a single-file server, no browser. If THIS doesn't reach
 # STATUS_RUNNING under substrate's golden-actor workflow, the failure isn't
 # Chromium-specific.
-FROM node:26-bookworm-slim@sha256:298992629d69bbd5b2b03ad57094d8e4fcb3a8eeb7c4e25d29de656519568913
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 WORKDIR /app
 COPY server.js /app/server.js
