@@ -1,5 +1,7 @@
 # playwright-k8s-sandbox
 
+![Six square sandpits, each with its own tiny theatre stage](https://raw.githubusercontent.com/ai-ecoverse/playwright-k8s-sandbox/main/docs/hero.webp)
+
 A Kubernetes proxy that fronts Playwright (MCP HTTP + native WebSocket) and
 routes each calling agent pod to its own Playwright sandbox. Five backends:
 `agent-sandbox`, `openshell`, `substrate`, `karssandbox`, `isola`.
